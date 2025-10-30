@@ -9,6 +9,7 @@
       <a id="saveGraph" class="button outline" @click="saveGraph()"
         >Save Graph</a
       >
+      <a class="button outline" @click="toggleEdges()">{{ edgesVisible ? "Hide Connections" : "Show Connections" }}</a>
       <!-- <a class="button outline" @click="toggleGraph()">{{
         graph ? "Hide Graph" : "Show Graph"
       }}</a> -->
@@ -26,6 +27,7 @@ export default {
     return {
       colorMode: "☀️",
       graph: true,
+      edgesVisible: true,
     };
   },
   methods: {
@@ -42,6 +44,10 @@ export default {
 
     //   this.$emit("toggleGraph", this.graph);
     // },
+    toggleEdges() {
+      this.edgesVisible = !this.edgesVisible;
+      this.$emit("toggleEdges", this.edgesVisible);
+    },
     saveGraph() {
       this.$emit("saveGraph", true);
     },

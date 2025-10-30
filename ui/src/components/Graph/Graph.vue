@@ -37,6 +37,12 @@ const config = {
       },
     },
     {
+      selector: "edge.hidden",
+      css: {
+        display: "none",
+      },
+    },
+    {
       selector: ".basename",
       style: {
         padding: "200px",
@@ -292,6 +298,12 @@ const config = {
         "line-dash-pattern": [20, 20],
       },
     },
+    {
+      selector: ".collapsed-child",
+      css: {
+        display: "none",
+      },
+    },
   ],
 };
 
@@ -302,6 +314,7 @@ export default {
       selectedNode: "",
       config,
       graph: {},
+      edgesVisible: true,
     };
   },
   methods: {
@@ -312,6 +325,16 @@ export default {
       // Only load nodeHtmlLabel once
       if (typeof cy("core", "nodeHtmlLabel") !== "function") {
         cy.use(nodeHtmlLabel);
+      }
+    },
+    setEdgesVisible(visible) {
+      this.edgesVisible = visible;
+      const cy = this.$refs.cy.instance;
+      if (!cy) return;
+      if (visible) {
+        cy.edges().removeClass("hidden");
+      } else {
+        cy.edges().addClass("hidden");
       }
     },
     // async afterCreated() {
@@ -356,44 +379,39 @@ export default {
         cy.add(n);
       });
 
-      // cy.nodeHtmlLabel([
-      //   {
-      //     query: ".resource-name",
-      //     tpl: function (data) {
-      //       return `<div class="node ${data.change ? data.change : ""}">${
-      //         data.label
-      //       }</div>`;
-      //     },
-      //   },
-      //   {
-      //     query: ".data-name",
-      //     tpl: function (data) {
-      //       return `<div class="node data ${data.change ? data.change : ""}">${
-      //         data.label
-      //       }</div>`;
-      //     },
-      //   },
-      //   {
-      //     query: ".variable",
-      //     tpl: function (data) {
-      //       return `<div class="node variable">${data.label}</div>`;
-      //     },
-      //   },
-      //   {
-      //     query: ".output",
-      //     tpl: function (data) {
-      //       return `<div class="node output">${data.label}</div>`;
-      //     },
-      //   },
-      //   {
-      //     query: ".locals",
-      //     tpl: function (data) {
-      //       return `<div class="node locals">${data.label}</div>`;
-      //     },
-      //   },
-      // ]);
+      // Module label with collapse button
+      cy.nodeHtmlLabel([
+        {
+          query: ".module",
+          halign: "left",
+          valign: "top",
+          halignBox: "left",
+          valignBox: "top",
+          tpl: function (data) {
+            const btnId = `collapse-btn-${data.id}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+            return `<div style="pointer-events:auto;">
+              <button class="collapse-toggle" data-module-id="${data.id}" id="${btnId}" style="font-size:12px;padding:2px 6px;margin:4px;">Collapse</button>
+            </div>`;
+          },
+        },
+      ]);
 
       this.runLayouts();
+
+      // Handle collapse button click via event delegation
+      const container = cy.container();
+      if (container && !this._collapseHandlerBound) {
+        container.addEventListener("click", (e) => {
+          const target = e.target;
+          if (target && target.classList && target.classList.contains("collapse-toggle")) {
+            const moduleId = target.getAttribute("data-module-id");
+            if (moduleId) {
+              vm.toggleModuleCollapse(moduleId, target);
+            }
+          }
+        });
+        this._collapseHandlerBound = true;
+      }
 
       // Add click event
       cy.on("click", "node", function (event) {
@@ -445,6 +463,32 @@ export default {
           vm.unhighlightNodePaths(node);
         }
       });
+
+      // Respect current edges visibility after render
+      this.setEdgesVisible(this.edgesVisible);
+    },
+    toggleModuleCollapse: function (moduleId, buttonEl) {
+      const cy = this.$refs.cy.instance;
+      if (!cy) return;
+      const moduleNode = cy.nodes().filter((n) => n.data("id") === moduleId);
+      if (moduleNode.length === 0) return;
+
+      const descendants = moduleNode.descendants();
+      const isCollapsed = descendants.every((d) => d.hasClass("collapsed-child"));
+
+      if (isCollapsed) {
+        descendants.removeClass("collapsed-child");
+        // restore edges attached to descendants
+        descendants.connectedEdges().removeClass("hidden");
+        if (buttonEl) buttonEl.textContent = "Collapse";
+      } else {
+        descendants.addClass("collapsed-child");
+        // hide edges attached to descendants
+        descendants.connectedEdges().addClass("hidden");
+        if (buttonEl) buttonEl.textContent = "Expand";
+      }
+
+      this.runLayouts();
     },
     highlightNodePaths: function (node) {
       let cy = this.$refs.cy.instance;

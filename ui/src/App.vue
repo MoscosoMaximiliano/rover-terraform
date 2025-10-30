@@ -1,6 +1,6 @@
 <template>
   <div id="app">
-    <main-nav @saveGraph="saveGraph" />
+    <main-nav @saveGraph="saveGraph" @toggleEdges="toggleEdges" />
     <div class="row">
       <div class="col col-4-lg">
         <fieldset>
@@ -76,6 +76,11 @@ export default {
     saveGraph() {
       // this.displayGraph = displayGraph;
       this.$refs.filegraph.saveGraph();
+    },
+    toggleEdges(visible) {
+      if (this.$refs.filegraph && this.$refs.filegraph.setEdgesVisible) {
+        this.$refs.filegraph.setEdgesVisible(visible);
+      }
     },
     selectResource(resourceID) {
       this.resourceID = resourceID;
